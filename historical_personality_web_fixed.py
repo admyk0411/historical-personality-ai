@@ -38,7 +38,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 # ============================================================
 
 st.set_page_config(
-    page_title="AI歴史人物・罪人格診断｜100問以内であなたのタイプを判定",
+    page_title="AI歴史人物性格診断｜100問以内であなたのタイプを判定",
     page_icon="🏛️",
     layout="centered",
     initial_sidebar_state="collapsed",
@@ -138,6 +138,24 @@ CSS = """
 }
 div[data-testid="stRadio"] label { line-height: 1.45; }
 div[data-testid="stMetricValue"] { font-size: 1.55rem; }
+
+[data-testid="stMain"] {overflow-anchor:none;scroll-behavior:auto!important;}
+.st-key-privacy_consent {
+  background:#edf5ff; border:2px solid #739bc4; border-radius:16px;
+  padding:1rem 1.1rem;
+}
+.st-key-privacy_consent p,.st-key-privacy_consent strong {
+  color:#102e4a !important; font-size:1.05rem!important; line-height:1.65;
+}
+.st-key-privacy_consent label p {font-weight:700;}
+.hero, .result-card,.soft-card, .stMarkdown {overflow-wrap:anywhere; min-width:0;}
+.block-container {padding-top:4rem;}
+@media(max-width:600px){
+ .hero {padding:1rem;}
+ .hero h1 {font-size:1.55rem;}
+ .big-number {font-size:1.4rem;}
+ .stButton button, .stFormSubmitButton button {height:auto;white-space:normal;}
+}
 </style>
 """
 st.markdown(CSS, unsafe_allow_html=True)
@@ -1538,7 +1556,7 @@ def draw_symbolic_portrait(figure, size=900):
         bb=d.textbbox((0,0),name,font=nf); nw=bb[2]-bb[0]
     d.rounded_rectangle([S*.5-nw/2-S*.025,S*.895,S*.5+nw/2+S*.025,S*.955],
                         radius=int(S*.02), fill=(255,252,240), outline=trim, width=max(2,S//300))
-    d.text((S*.5-nw/2,S*.902),name,font=nf,fill=(55,45,40))
+    box_text(d, name, (S*.5-nw/2,S*.900,S*.5+nw/2,S*.950), int(S*.045), (55,45,40))
 
     return img
 
@@ -1549,6 +1567,17 @@ def fit_text(draw, text, max_width, start_size, min_size=20):
         if box[2]-box[0] <= max_width:
             return font
     return get_font(min_size, bold=True)
+
+def box_text(draw, value, bounds, size, color, left=False):
+    x,y,r,b = bounds
+    for px in range(size, 8, -1):
+        font = get_font(px, bold=True)
+        l,t,u,v = draw.textbbox((0,0),value,font=font)
+        if u-l <= r-x and v-t <= b-y:
+            dx = x if left else x+(r-x-u+l)/2
+            draw.text((dx-l, y+(b-y-v+t)/2-t),value,font=font,fill=color)
+            return
+    raise ValueError("Text too long for card")
 
 def make_share_card(figure, scores, match):
     """
@@ -1565,75 +1594,41 @@ def make_share_card(figure, scores, match):
 
     # red title ribbon
     d.rounded_rectangle([105,55,1095,165], radius=34, fill=(178,20,20))
-    title_font = get_font(48, bold=True)
-    title = "AI歴史人物性格診断"
-    tb = d.textbbox((0,0),title,font=title_font)
-    d.text(((W-(tb[2]-tb[0]))/2,80),title,font=title_font,fill=(255,255,255))
-
-    # huge "あなたは"
-    you_font = get_font(72, bold=True)
-    yt = "あなたは"
-    yb = d.textbbox((0,0),yt,font=you_font)
-    d.text(((W-(yb[2]-yb[0]))/2,190),yt,font=you_font,fill=(35,28,24))
-
-    # giant result type
-    result_text = f"{figure['name']}タイプ！"
-    result_font = fit_text(d,result_text,1080,132,72)
-    rb = d.textbbox((0,0),result_text,font=result_font)
-    # white outline for legibility
-    rx=(W-(rb[2]-rb[0]))/2
-    ry=280
-    for dx,dy in [(-4,0),(4,0),(0,-4),(0,4),(-3,-3),(3,3),(-3,3),(3,-3)]:
-        d.text((rx+dx,ry+dy),result_text,font=result_font,fill=(255,255,255))
-    d.text((rx,ry),result_text,font=result_font,fill=(190,24,20))
+    box_text(d, "AI歴史人物性格診断", (122,65,1078,155),48,"white")
+    box_text(d, "あなたは", (65,185,1135,263),66,(35,28,24))
+    box_text(d, figure["name"]+"タイプ！", (62,280,1138,411),126,(190,24,20))
 
     # chibi portrait
-    portrait = draw_symbolic_portrait(figure, 900).resize((590,590))
-    img.paste(portrait,(585,445))
+    portrait = draw_symbolic_portrait(figure, 900).resize((490,490))
+    img.paste(portrait,(618,424))
 
     # match panel left
     d.rounded_rectangle([55,520,560,890], radius=32, fill=(169,25,20), outline=(210,155,45), width=5)
-    match_label=get_font(44,bold=True)
-    d.text((125,555),"診断内マッチ度",font=match_label,fill=(255,245,220))
-    match_font=get_font(150,bold=True)
-    mt=f"{match}%"
-    mb=d.textbbox((0,0),mt,font=match_font)
-    d.text((310-(mb[2]-mb[0])/2,635),mt,font=match_font,fill=(255,220,90))
-
-    # tagline
-    d.rounded_rectangle([55,925,1145,1035],radius=25,fill=(255,255,250),outline=(205,155,55),width=4)
-    tag_font=fit_text(d,figure["tagline"],1000,40,28)
-    tg=d.textbbox((0,0),figure["tagline"],font=tag_font)
-    d.text(((W-(tg[2]-tg[0]))/2,955),figure["tagline"],font=tag_font,fill=(45,35,30))
-
-    # top 3 strongest axes
-    daxes=dominant_axes(scores,3)
-    d.rounded_rectangle([55,1065,1145,1315],radius=28,fill=(255,252,242),outline=(205,155,55),width=4)
-    secfont=get_font(42,bold=True)
-    d.text((90,1090),"あなたの特徴 TOP3",font=secfont,fill=(155,25,20))
-    rowfont=get_font(38,bold=True)
-    y=1155
-    for idx,a in enumerate(daxes,1):
+    box_text(d, "診断内マッチ度", (75,548,540,620),44,(255,245,220))
+    box_text(d, f"{match}%", (75,640,540,850),150,(255,220,90))
+    gold=(205,155,55)
+    ink=(45,35,30)
+    d.rounded_rectangle([55,925,1145,1035],radius=25,fill=(255,255,250),outline=gold,width=4)
+    box_text(d,figure["tagline"],(90,940,1110,1020),40,ink)
+    d.rounded_rectangle([55,1060,1145,1340],radius=28,fill=(255,252,242),outline=gold,width=4)
+    box_text(d,"あなたの特徴 TOP3",(95,1080,1100,1130),40,(155,25,20),True)
+    for idx,a in enumerate(dominant_axes(scores,3),1):
         meta=AXES[a]
         side=meta["high"] if scores[a]>=0 else meta["low"]
         line=f"{idx}. {meta['name']}  {scores[a]:+.0f}  /  {side}"
-        d.text((100,y),line,font=rowfont,fill=(45,35,30))
-        y+=58
-
-    # footer
-    d.rounded_rectangle([55,1350,1145,1440],radius=24,fill=(178,20,20))
-    footer_font=get_font(38,bold=True)
-    footer="結果をSNSでシェアしよう！  #歴史上の人物性格診断"
-    fb=d.textbbox((0,0),footer,font=footer_font)
-    d.text(((W-(fb[2]-fb[0]))/2,1374),footer,font=footer_font,fill=(255,255,255))
+        y=1147+(idx-1)*60
+        box_text(d,line,(100,y,1100,y+47),38,ink,True)
+    d.rounded_rectangle([55,1365,1145,1455],radius=24,fill=(178,20,20))
+    box_text(d,"結果をSNSでシェアしよう！  #歴史上の人物性格診断",(80,1376,1120,1444),38,"white")
 
     bio=io.BytesIO()
     img.save(bio,format="PNG",optimize=True)
     return bio.getvalue()
 
+@st.cache_data(show_spinner=False, max_entries=40)
 def portrait_bytes(figure):
     bio = io.BytesIO()
-    draw_symbolic_portrait(figure, 900).save(bio, format="PNG", optimize=True)
+    draw_symbolic_portrait(figure, 900).save(bio, format="PNG", optimize=False)
     return bio.getvalue()
 
 # ------------------------------------------------------------
@@ -1769,6 +1764,7 @@ for key, value in DEFAULTS.items():
 def reset():
     for k, v in DEFAULTS.items():
         st.session_state[k] = v if not isinstance(v, dict) else {}
+    st.session_state.pop("consent_ok", None)
     # clear stale radio keys
     for k in list(st.session_state.keys()):
         if k.startswith("radio_"):
@@ -1777,18 +1773,32 @@ def reset():
 # ------------------------------------------------------------
 # Header
 # ------------------------------------------------------------
-site_stats = get_site_stats()
-hero_count = f"{site_stats['total_diagnoses']:,}"
+def navigate():
+    st.session_state["_jump"] = uuid.uuid4().hex
+    st.rerun()
 
-st.markdown(f"""
-<div class="hero" style="position:relative;">
-  <div style="position:absolute;right:18px;top:16px;text-align:right;">
-    <div style="font-size:.72rem;opacity:.68;">TOTAL DIAGNOSES</div>
-    <div style="font-size:1.45rem;font-weight:800;">{hero_count} 回</div>
-  </div>
+jump = st.session_state.pop("_jump", None)
+if jump:
+    components.html("""
+    <script>
+    // Reset only on page transitions, never after selecting an answer.
+    const doc = window.parent.document;
+    function resetTop() {
+      const main = doc.querySelector('[data-testid="stMain"]') || doc.querySelector('[data-testid="stAppViewContainer"]');
+      if (main) { main.style.scrollBehavior="auto"; main.scrollTop=0; }
+      if(doc.scrollingElement) doc.scrollingElement.scrollTop = 0;
+    }
+    resetTop();
+    window.parent.requestAnimationFrame(resetTop);
+    for (const ms of [80, 250, 450]) window.parent.setTimeout(resetTop, ms);
+    </script>""" + "<!--" + jump + "-->", height=0)
+
+if not st.session_state.started:
+    st.markdown("""
+<div class="hero">
   <div class="kicker">Historical Personality Test</div>
-  <h1>🏛️ AI歴史人物・罪人格診断</h1>
-  <p><b>100の質問以内で、あなたに合った偉人・罪人格を選出。</b><br>
+  <h1>🏛️ AI歴史人物性格診断</h1>
+  <p><b>最大100問で、あなたに近い歴史上の人物を診断。</b><br>
   回答するたびにAIが性格傾向を更新し、次に聞く質問をあなた専用に選びます。男性10人・女性10人、計20タイプから最も近い1人を確定します。</p>
   <div class="badge-row">
     <span class="badge">最大100問・適応型</span>
@@ -1802,33 +1812,8 @@ st.markdown(f"""
 </div>
 """, unsafe_allow_html=True)
 
-render_ad("top")
+    render_ad("top")
 
-stat_a, stat_b = st.columns(2)
-with stat_a:
-    st.metric(
-        "🏛️ これまでの診断回数",
-        f"{site_stats['total_diagnoses']:,} 回",
-    )
-with stat_b:
-    unique_display = (
-        f"{site_stats['unique_users']:,} 人"
-        if site_stats.get("unique_users") is not None
-        else "集計中"
-    )
-    st.metric(
-        "👥 推定ユニーク利用者",
-        unique_display,
-    )
-
-st.caption(
-    "※ユニーク利用者数は、保存されたハッシュ化IP識別子を基準にした概算です。"
-    "同じ回線を複数人で使う場合や、VPN・携帯回線では実人数と一致しないことがあります。"
-)
-
-# ------------------------------------------------------------
-# Result page
-# ------------------------------------------------------------
 if st.session_state.completed and st.session_state.result_data:
     data = st.session_state.result_data
     figure = data["figure"]
@@ -1966,7 +1951,7 @@ if st.session_state.completed and st.session_state.result_data:
     st.image(share_card, caption="SNS投稿用の結果カード", use_container_width=True)
 
     share_text = (
-        f"最大100問の『AI歴史人物・罪人格診断』をやったら、"
+        f"最大100問の『AI歴史人物性格診断』をやったら、"
         f"私は「{figure['name']}」タイプでした！\n"
         f"{figure['tagline']}\n"
         f"マッチ度 {match}%\n"
@@ -2078,7 +2063,7 @@ if st.session_state.completed and st.session_state.result_data:
     st.divider()
     if st.button("🔄 もう一度診断する", use_container_width=True):
         reset()
-        st.rerun()
+        navigate()
 
     # transparency
     with st.expander("診断ロジックとプライバシーについて"):
@@ -2109,25 +2094,6 @@ if st.session_state.completed and st.session_state.result_data:
 # Landing page
 # ------------------------------------------------------------
 if not st.session_state.started:
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("質問", "最大100")
-    c2.metric("回答", "5択")
-    c3.metric("性格軸", "10")
-    c4.metric("人物", "20")
-
-    st.markdown("""
-    <div class="soft-card">
-      <h3>🤖 AI分析を使用しています</h3>
-      <p><b>この診断では、最大100問の回答を10次元の性格特徴ベクトルに変換し、
-      AI分析エンジンが20人の偉人・歴史的犯罪者モデルとの類似度を比較します。</b></p>
-      <p>絶対的な特徴の近さ・ベクトル方向・各軸の傾向を組み合わせた
-      アンサンブル方式で総合判定し、最も近い人物を1人に確定します。</p>
-      <p class="small">ChatGPTなどの外部生成AIへ回答内容を送信する方式ではありません。
-      診断用AI分析はこのアプリ内の数値モデルで実行されるため、
-      外部AI APIの残高切れによって診断できなくなる構成ではありません。</p>
-    </div>
-    """, unsafe_allow_html=True)
-
     st.markdown("""
     <div class="soft-card">
       <h3>🔐 匿名性を重視した設計</h3>
@@ -2139,8 +2105,8 @@ if not st.session_state.started:
     </div>
     """, unsafe_allow_html=True)
 
-    tab1, tab2, tab3 = st.tabs(["20人の候補", "10の性格軸", "診断の仕組み"])
-    with tab1:
+    tab1, tab2, tab3 = st.tabs(["人物一覧", "性格の軸", "仕組み"])
+    with tab1, st.expander("20人の候補を見る"):
         st.caption("20人全員を、人物ごとの特徴・衣装・小物を持つオリジナルのゆるくてシュールな面白いミニキャラで表示します。")
 
         men = [f for f in FIGURES if f["gender"] == "男性"]
@@ -2173,9 +2139,10 @@ if not st.session_state.started:
         7. 判断理由・仕事・相性・SNS用画像を表示
         """)
 
-    consent = st.checkbox(
-        "プライバシー説明を確認し、回答・診断結果・ハッシュ化したIP識別子が保存されることに同意します。"
-    )
+    with st.container(key="privacy_consent"):
+        st.markdown("**診断前にご確認ください**")
+        st.write("診断を完了すると、回答・診断結果・IPアドレスをハッシュ化した識別子が保存されます。")
+        consent = st.checkbox("上記のデータの保存に同意します", key="consent_ok")
 
     if st.button(
         "適応型AI診断を始める",
@@ -2185,16 +2152,7 @@ if not st.session_state.started:
     ):
         st.session_state.started = True
         st.session_state.page = 0
-        st.rerun()
-
-    with st.expander("📈 サイト利用状況"):
-        st.write(f"**累計診断回数：{site_stats['total_diagnoses']:,} 回**")
-        if site_stats.get("unique_users") is not None:
-            st.write(f"**推定ユニーク利用者：{site_stats['unique_users']:,} 人**")
-        st.caption(
-            "診断完了時に1回として集計します。"
-            "ユニーク利用者数はハッシュ化IP識別子による概算です。"
-        )
+        navigate()
 
     render_bug_report("top")
     render_advertising_contact()
@@ -2258,7 +2216,7 @@ def complete_adaptive_diagnosis():
         "question_count": len(st.session_state.answers),
     }
     st.session_state.completed = True
-    st.rerun()
+    navigate()
 
 
 # ------------------------------------------------------------
@@ -2340,7 +2298,7 @@ if back:
         if ans in CHOICES:
             st.session_state.answers[qid] = ans
     st.session_state.page = max(0, page - 1)
-    st.rerun()
+    navigate()
 
 if nxt:
     missing = [
@@ -2364,6 +2322,8 @@ if nxt:
                 st.session_state.question_batches[:page+1]
             )
 
+        active = {i for batch in st.session_state.question_batches for i in batch}
+        st.session_state.answers = {k:v for k,v in st.session_state.answers.items() if k in active}
         if should_finish_adaptive(st.session_state.answers):
             complete_adaptive_diagnosis()
 
@@ -2384,5 +2344,5 @@ if nxt:
 
         st.session_state.question_batches.append(next_batch)
         st.session_state.page += 1
-        st.rerun()
+        navigate()
 
